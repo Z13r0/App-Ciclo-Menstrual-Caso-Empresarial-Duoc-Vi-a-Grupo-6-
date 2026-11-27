@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.myciclo.app.clima.ClimaRepository
 import com.myciclo.app.registro.Nivel
 import com.myciclo.app.registro.RegistroEntity
 import com.myciclo.app.ui.componentes.AvisoEva
@@ -393,6 +394,18 @@ fun DetalleDia(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(8.dp)
+                        )
+                    }
+
+                    // clima del momento en que se tomo la muestra: la temperatura
+                    // y la humedad cambian cuanto demora en secar y que tan
+                    // marcado sale el helecho
+                    val climaTexto = ClimaRepository.describir(registro.temperatura, registro.humedad)
+                    if (climaTexto.isNotEmpty()) {
+                        Text(
+                            text = "Ambiente al registrar: $climaTexto",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
