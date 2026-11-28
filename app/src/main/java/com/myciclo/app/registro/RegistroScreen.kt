@@ -1,13 +1,16 @@
 package com.myciclo.app.registro
 
-import android.Manifest
+import android.app.Application
 import android.graphics.BitmapFactory
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,28 +19,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,13 +54,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import android.app.Application
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -68,14 +72,17 @@ import com.myciclo.app.ui.theme.EvaMedioColor
 import com.myciclo.app.ui.theme.EvaNuloColor
 import com.myciclo.app.util.FechaUtils
 import kotlinx.coroutines.delay
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
- * Pantalla de registro diario de observaciones EVA.
- * Integrada totalmente con FechaUtils y filtrado/búsqueda con estado en ViewModel.
+ * Pantalla Bitácora dedicada al historial de observaciones EVA con búsqueda, filtros por nivel
+ * y apertura del formulario modal para crear o editar registros.
  */
 @Composable
 fun RegistroScreen(
     userId: String = "",
+    onAbrirNuevoRegistro: () -> Unit = {},
     vm: RegistroViewModel = run {
         val context = LocalContext.current
         viewModel(
@@ -89,76 +96,13 @@ fun RegistroScreen(
         )
     }
 ) {
-    val context = LocalContext.current
     val registros by vm.registros.collectAsState()
     val busqueda by vm.busqueda.collectAsState()
     val filtroNivel by vm.filtroNivel.collectAsState()
     val mensaje by vm.mensaje.collectAsState()
 
-    // Estado del formulario
-    var fecha by remember { mutableStateOf(FechaUtils.hoyIso()) }
-    var inicioPeriodo by remember { mutableStateOf("") }
-    var nivel by remember { mutableStateOf<Nivel?>(null) }
-    var notas by remember { mutableStateOf("") }
-    var foto by remember { mutableStateOf("") }
-    var editando by remember { mutableStateOf(false) }
-
-    // Autocompletar inicio de período si la lista de registros ya existe
-    LaunchedEffect(registros) {
-        if (inicioPeriodo.isBlank() && registros.isNotEmpty()) {
-            inicioPeriodo = registros.first().inicioPeriodo
-        }
-    }
-
-    // Foto ampliada para diálogo modal
+    var registroAEditar by remember { mutableStateOf<RegistroEntity?>(null) }
     var fotoAmpliada by remember { mutableStateOf<String?>(null) }
-
-    // Validaciones con FechaUtils
-    val fechaValida = FechaUtils.esValida(fecha)
-    val inicioValido = FechaUtils.esValida(inicioPeriodo)
-    val puedeGuardar = nivel != null && fechaValida && inicioValido
-
-    // Launchers de cámara y galería
-    val archivoFoto = remember { mutableStateOf(Fotos.archivoNuevo(context)) }
-
-    val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok) foto = archivoFoto.value.absolutePath
-    }
-    val galeria = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            val destino = Fotos.archivoNuevo(context)
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                destino.outputStream().use { output -> input.copyTo(output) }
-            }
-            foto = destino.absolutePath
-        }
-    }
-    val permisoCamara = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { concedido ->
-        if (concedido) {
-            archivoFoto.value = Fotos.archivoNuevo(context)
-            camara.launch(Fotos.uriDe(context, archivoFoto.value))
-        }
-    }
-
-    fun cargarParaEditar(reg: RegistroEntity) {
-        fecha = reg.fecha
-        inicioPeriodo = reg.inicioPeriodo
-        nivel = try { Nivel.valueOf(reg.nivel) } catch (_: Exception) { Nivel.NULO }
-        notas = reg.notas
-        foto = reg.foto
-        editando = true
-    }
-
-    fun limpiarFormulario() {
-        fecha = FechaUtils.hoyIso()
-        inicioPeriodo = registros.firstOrNull()?.inicioPeriodo ?: ""
-        nivel = null
-        notas = ""
-        foto = ""
-        editando = false
-    }
 
     LaunchedEffect(mensaje) {
         if (mensaje.isNotEmpty()) {
@@ -167,198 +111,73 @@ fun RegistroScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        // ---------- TARJETA FORMULARIO ----------
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            shape = RoundedCornerShape(16.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        Column(
+            modifier = Modifier
+                .widthIn(max = 640.dp)
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (editando) Icons.Default.Edit else Icons.Default.Add,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (editando) "Editar registro" else "Nueva observación EVA",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                OutlinedTextField(
-                    value = fecha,
-                    onValueChange = { fecha = it },
-                    label = { Text("Fecha de registro (yyyy-MM-dd)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !editando,
-                    isError = fecha.isNotBlank() && !fechaValida,
-                    supportingText = {
-                        if (fecha.isNotBlank() && !fechaValida) {
-                            Text(
-                                text = "Formato de fecha inválido (ej: yyyy-MM-dd o dd/MM/yyyy)",
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                )
-
-                OutlinedTextField(
-                    value = inicioPeriodo,
-                    onValueChange = { inicioPeriodo = it },
-                    label = { Text("Inicio del período (yyyy-MM-dd)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    isError = inicioPeriodo.isNotBlank() && !inicioValido,
-                    supportingText = {
-                        if (inicioPeriodo.isNotBlank() && !inicioValido) {
-                            Text(
-                                text = "Formato de fecha inválido (ej: yyyy-MM-dd o dd/MM/yyyy)",
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                )
-
-                Text(
-                    text = "¿Qué patrón observaste en EVA?",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Nivel.entries.forEach { opcion ->
-                        val selected = nivel == opcion
-                        FilterChip(
-                            selected = selected,
-                            onClick = { nivel = opcion },
-                            label = { Text(opcion.texto) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = notas,
-                    onValueChange = { notas = it },
-                    label = { Text("Síntomas o notas adicionales (opcional)") },
-                    minLines = 2,
+            // Mensaje de estado
+            AnimatedVisibility(visible = mensaje.isNotEmpty()) {
+                Surface(
+                    color = if (mensaje.startsWith("Error")) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
-                )
-
-                Text(
-                    text = "Fotografía del patrón EVA (opcional)",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(
-                        onClick = { permisoCamara.launch(Manifest.permission.CAMERA) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("📷 Cámara")
-                    }
-                    OutlinedButton(
-                        onClick = { galeria.launch("image/*") },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("🖼️ Galería")
-                    }
-                }
-
-                if (foto.isNotEmpty()) {
-                    val imagen = remember(foto) { BitmapFactory.decodeFile(foto) }
-                    if (imagen != null) {
-                        Image(
-                            bitmap = imagen.asImageBitmap(),
-                            contentDescription = "Foto del patrón",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(160.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { fotoAmpliada = foto },
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                    TextButton(onClick = { foto = "" }) { Text("Quitar fotografía") }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = {
-                            if (puedeGuardar) {
-                                vm.guardar(fecha, inicioPeriodo, nivel!!, notas, foto)
-                                limpiarFormulario()
-                            }
-                        },
-                        enabled = puedeGuardar,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(if (editando) "Actualizar" else "Guardar Registro")
-                    }
-                    if (editando) {
-                        OutlinedButton(onClick = { limpiarFormulario() }) {
-                            Text("Cancelar")
-                        }
-                    }
-                }
-
-                if (mensaje.isNotEmpty()) {
+                ) {
                     Text(
                         text = mensaje,
-                        color = if (mensaje.startsWith("Error")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (mensaje.startsWith("Error")) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
+                        modifier = Modifier.padding(12.dp)
                     )
                 }
-
-                AvisoEva()
             }
-        }
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
-
-        // ---------- FILTRADO Y BÚSQUEDA DE HISTORIAL ----------
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "Historial de Observaciones",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-
+            // Barra de búsqueda moderna
             OutlinedTextField(
                 value = busqueda,
                 onValueChange = { vm.actualizarBusqueda(it) },
-                placeholder = { Text("Buscar en notas...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Buscar por notas o fecha...") },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (busqueda.isNotEmpty()) {
+                        IconButton(onClick = { vm.actualizarBusqueda("") }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Limpiar búsqueda")
+                        }
+                    }
+                },
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("bitacora_search_input"),
                 singleLine = true
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Filtros por nivel
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 FilterChip(
                     selected = filtroNivel == null,
                     onClick = { vm.actualizarFiltroNivel(null) },
-                    label = { Text("Todos") }
+                    label = { Text("Todos (${registros.size})") }
                 )
                 Nivel.entries.forEach { n ->
                     FilterChip(
@@ -368,76 +187,106 @@ fun RegistroScreen(
                     )
                 }
             }
-        }
 
-        if (registros.isEmpty()) {
-            Text(
-                text = "No se encontraron registros.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                items(registros, key = { it.fecha }) { reg ->
-                    CardRegistro(
-                        registro = reg,
-                        onEditar = { cargarParaEditar(reg) },
-                        onBorrar = { vm.borrar(reg.fecha) },
-                        onVerFoto = { path -> fotoAmpliada = path }
+            if (registros.isEmpty()) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                     )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                        Text(
+                            text = if (busqueda.isBlank() && filtroNivel == null) {
+                                "Tu bitácora está vacía"
+                            } else {
+                                "Sin coincidencias"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = if (busqueda.isBlank() && filtroNivel == null) {
+                                "Registra tu primera observación EVA para comenzar a ver tu historial y ventana fértil."
+                            } else {
+                                "Prueba cambiando los filtros o el texto de búsqueda."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                        if (busqueda.isBlank() && filtroNivel == null) {
+                            Spacer(Modifier.height(4.dp))
+                            Button(
+                                onClick = onAbrirNuevoRegistro,
+                                shape = CircleShape
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Registrar observación")
+                            }
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 84.dp)
+                ) {
+                    items(registros, key = { it.fecha }) { reg ->
+                        CardRegistro(
+                            registro = reg,
+                            onEditar = { registroAEditar = reg },
+                            onBorrar = { vm.borrar(reg.fecha) },
+                            onVerFoto = { path -> fotoAmpliada = path }
+                        )
+                    }
+                    item {
+                        Spacer(Modifier.height(4.dp))
+                        AvisoEva()
+                    }
                 }
             }
         }
     }
 
-    // ---------- VISOR DE FOTO AMPLIADA EN DIÁLOGO MODAL ----------
-    fotoAmpliada?.let { path ->
-        val bmp = remember(path) { BitmapFactory.decodeFile(path) }
-        Dialog(onDismissRequest = { fotoAmpliada = null }) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Fotografía ampliada",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        IconButton(onClick = { fotoAmpliada = null }) {
-                            Icon(Icons.Default.Close, contentDescription = "Cerrar")
-                        }
-                    }
-                    if (bmp != null) {
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = "Fotografía en tamaño completo",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(280.dp)
-                                .clip(RoundedCornerShape(12.dp)),
-                            contentScale = ContentScale.Fit
-                        )
-                    } else {
-                        Text("No se pudo cargar la imagen.", style = MaterialTheme.typography.bodyMedium)
-                    }
-                    TextButton(onClick = { fotoAmpliada = null }) { Text("Cerrar") }
-                }
+    registroAEditar?.let { reg ->
+        RegistroObservationSheet(
+            registroEditar = reg,
+            onDismiss = { registroAEditar = null },
+            onGuardar = { fecha, inicioPeriodo, nivel, notas, foto ->
+                vm.guardar(fecha, inicioPeriodo, nivel, notas, foto)
+                registroAEditar = null
             }
-        }
+        )
+    }
+
+    fotoAmpliada?.let { path ->
+        VisorFotoDialog(path = path, onCerrar = { fotoAmpliada = null })
     }
 }
 
@@ -457,68 +306,101 @@ private fun CardRegistro(
         Nivel.NULO -> EvaNuloColor
     }
 
+    val formatoBonito = remember { DateTimeFormatter.ofPattern("dd MMM yyyy", Locale("es", "CL")) }
+    val fechaLegible = remember(registro.fecha) {
+        FechaUtils.parsear(registro.fecha)?.format(formatoBonito) ?: registro.fecha
+    }
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onEditar() },
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor = MaterialTheme.colorScheme.surface
         ),
-        shape = RoundedCornerShape(12.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(18.dp)
     ) {
         Row(
             modifier = Modifier
-                .padding(14.dp)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Acento lateral de nivel EVA
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .height(48.dp)
+                    .clip(CircleShape)
+                    .background(badgeColor)
+            )
+            Spacer(Modifier.width(12.dp))
+
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = registro.fecha,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Surface(
-                    color = badgeColor,
-                    shape = RoundedCornerShape(6.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = nivelEnum.texto,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        text = fechaLegible,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    Surface(
+                        color = badgeColor.copy(alpha = 0.16f),
+                        shape = CircleShape
+                    ) {
+                        Text(
+                            text = nivelEnum.texto,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = badgeColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
                 if (registro.notas.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = registro.notas,
                         style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
             if (registro.foto.isNotBlank()) {
-                val thumbnail = remember(registro.foto) { BitmapFactory.decodeFile(registro.foto) }
+                val thumbnail = remember(registro.foto) { Fotos.decodificarMuestra(registro.foto, 200) }
                 if (thumbnail != null) {
                     Image(
                         bitmap = thumbnail.asImageBitmap(),
                         contentDescription = "Ver foto",
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .clickable { onVerFoto(registro.foto) },
                         contentScale = ContentScale.Crop
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(Modifier.width(6.dp))
                 }
             }
 
             IconButton(onClick = onEditar) {
-                Icon(Icons.Default.Edit, contentDescription = "Editar", tint = MaterialTheme.colorScheme.primary)
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = "Editar",
+                    tint = MaterialTheme.colorScheme.primary
+                )
             }
             IconButton(onClick = { confirmarBorrado = true }) {
-                Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.error)
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = "Borrar",
+                    tint = MaterialTheme.colorScheme.error
+                )
             }
         }
     }
@@ -528,7 +410,7 @@ private fun CardRegistro(
             onDismissRequest = { confirmarBorrado = false },
             title = { Text("¿Eliminar registro?") },
             text = {
-                Text("Se eliminará la observación del ${registro.fecha}. Esta acción no se puede deshacer.")
+                Text("Se eliminará la observación del $fechaLegible. Esta acción no se puede deshacer.")
             },
             confirmButton = {
                 TextButton(onClick = {

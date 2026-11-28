@@ -11,16 +11,13 @@ import java.util.Calendar
 
 /**
  * Gestiona el canal de notificaciones y programa el recordatorio diario
- * para observar EVA (exigencia del caso empresarial).
- *
- * Soporta configuración personalizada de hora y activación/desactivación dinámica.
+ * para observar EVA.
  */
 object NotificacionHelper {
 
     const val CANAL_ID = "eva_recordatorio"
     const val NOTIF_ID = 1001
 
-    /** Crea el canal de notificaciones (obligatorio desde Android 8). */
     fun crearCanal(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val canal = NotificationChannel(
@@ -31,13 +28,10 @@ object NotificacionHelper {
                 description = "Recordatorio diario para observar el patrón en EVA"
             }
             val manager = context.getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(canal)
+            manager?.createNotificationChannel(canal)
         }
     }
 
-    /**
-     * Sincroniza la alarma con las preferencias guardadas por el usuario.
-     */
     fun sincronizarNotificacion(context: Context) {
         val prefs = AjustesPreferences(context)
         if (prefs.notificacionesActivadas) {
@@ -47,16 +41,12 @@ object NotificacionHelper {
         }
     }
 
-    /**
-     * Programa una alarma que se repite todos los días a la hora y minuto configurados.
-     * Si la hora de hoy ya pasó, la programa para mañana.
-     */
     fun programarRecordatorioDiario(
         context: Context,
         hora: Int = 9,
         minuto: Int = 0
     ) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, RecordatorioReceiver::class.java)
         val pending = PendingIntent.getBroadcast(
             context,
@@ -65,16 +55,20 @@ object NotificacionHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val horaSegura = hora.coerceIn(0, 23)
+        val minutoSeguro = minuto.coerceIn(0, 59)
+
         val calendar = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hora)
-            set(Calendar.MINUTE, minuto)
+            set(Calendar.HOUR_OF_DAY, horaSegura)
+            set(Calendar.MINUTE, minutoSeguro)
             set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
             if (before(Calendar.getInstance())) {
                 add(Calendar.DAY_OF_YEAR, 1)
             }
         }
 
-        alarmManager.setRepeating(
+        alarmManager.setInexactRepeating(
             AlarmManager.RTC_WAKEUP,
             calendar.timeInMillis,
             AlarmManager.INTERVAL_DAY,
@@ -82,9 +76,8 @@ object NotificacionHelper {
         )
     }
 
-    /** Cancela el recordatorio diario programado en AlarmManager. */
     fun cancelarRecordatorio(context: Context) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, RecordatorioReceiver::class.java)
         val pending = PendingIntent.getBroadcast(
             context,

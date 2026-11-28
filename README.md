@@ -1,43 +1,45 @@
 # myCiclo - Bitácora EVA (DSY1105, Grupo 6)
 
-Aplicación Android nativa profesional desarrollada para la solución empresarial **myCiclo**: permite a las usuarias registrar las observaciones diarias del patrón microscópico de la saliva (EVA), visualizar la ventana fértil y fases del ciclo menstrual en un calendario interactivo, recibir recordatorios diarios configurables y consultar guías educativas con búsqueda avanzada y sistema de favoritas.
+Aplicación Android nativa profesional desarrollada para la solución empresarial **myCiclo**: permite a las usuarias registrar las observaciones diarias del patrón microscópico de la saliva (EVA), visualizar la ventana fértil, regularidad y posibles anomalías del ciclo menstrual en un calendario interactivo con gráfica histórica, recibir recordatorios diarios configurables y consultar guías educativas con carruseles interactivos, búsqueda avanzada y sistema de favoritas.
 
-Desarrollada en **Kotlin 2.0+** con **Jetpack Compose**, **Material 3**, **MVVM**, **Room Database** y **Retrofit**.
+Desarrollada en **Kotlin 2.0+** con **Jetpack Compose**, **Material 3** (modo claro/oscuro, tipografía *Plus Jakarta Sans* + *DM Sans* y diseño adaptativo), **MVVM**, **Room Database**, **Retrofit** y pruebas automatizadas con **JUnit 4 + Robolectric + Compose UI Test**.
 
 ---
 
 ## 🚀 Características Principales
 
-### 📝 Registro Diario de Observaciones EVA
-- Formulario completo con validación de fechas usando `FechaUtils`
-- Captura de fotografías mediante cámara nativa o galería
-- Almacenamiento privado de imágenes (no accesible desde galería pública)
-- Historial interactivo con edición y eliminación de registros
-- Validación segura de entradas de usuario
+### 🔐 Acceso Híbrido (Cuenta Supabase o Modo Local Privado)
+- Pantalla de bienvenida rediseñada con selector segmentado (*Iniciar sesión* / *Crear cuenta*), validación inline y toggle de visibilidad de contraseña
+- **Restricción de dominios permitidos (`EmailValidator`):** solo admite correos `@gmail.com`, `@outlook.com`, `@hotmail.com` y `@duocuc.cl` en registro, inicio de sesión y recuperación para prevenir abusos
+- Opción **"Continuar sin cuenta (Modo local)"** para usar toda la aplicación de forma privada sin credenciales remotas
+- Almacenamiento cifrado de tokens de sesión con AES-GCM (`AndroidKeyStore`) y tolerancia ante entornos sin proveedor criptográfico de hardware
+- Reclamación automática de registros locales previos al vincular una cuenta
 
-### 📅 Calendario Inteligente
-- Vista mensual interactiva con navegación entre meses
-- Cálculo automático de ventana fértil según método EVA (primer helecho + 8 días)
-- Identificación de fase del ciclo actual (Menstruación, Folicular, Ventana EVA, Lútea)
-- Estadísticas de ciclo: duración promedio y variación entre ciclos
-- Diálogo de detalle por día con foto, notas y patrón observado
-- Manejo seguro de fechas con `FechaUtils` para evitar crashes
+### 📝 Registro Diario y Bitácora EVA
+- Hoja modal compartida (`RegistroObservationSheet`) accesible desde el botón flotante global (*Registrar*) o directamente al tocar un día del calendario
+- Selectores de fecha Material 3 (`DatePickerDialog`) y tarjetas animadas para los patrones EVA (*Nulo*, *Medio*, *Alto*) con retroalimentación háptica
+- Validación estricta de fechas con `FechaUtils` (`ResolverStyle.STRICT`, evitando fechas inválidas o futuras) y notas de hasta 1000 caracteres
+- Captura de fotografías con cámara nativa (`TakePicture`) o selección sin permisos amplios mediante Android Photo Picker (`PickVisualMedia`)
+- Decodificación muestreada (`Fotos.decodificarMuestra`) para evitar `OutOfMemoryError` y visor de foto ampliada con `ContentScale.Fit`
+- Historial interactivo en *Bitácora* con búsqueda por notas/fecha, filtros por nivel EVA, edición y eliminación con confirmación
 
-### 📚 Contenido Educativo Avanzado
-- Guías educativas sobre uso de EVA, interpretación de patrones y privacidad
-- Búsqueda en tiempo real por título y contenido
-- Filtros por categoría (Manual, Educación, Preguntas Frecuentes)
-- Sistema de favoritas persistente con SharedPreferences
-- Soporte híbrido: API REST (Spring Boot/Supabase) + fallback local offline
-- Interfaz intuitiva con tarjetas expandibles
+### 📅 Calendario Inteligente, Analítica y Exportación
+- Tarjeta resumen con cálculo del día actual, fase del ciclo (*Menstruación*, *Fase folicular*, *Ventana EVA*, *Fase lútea*) y chip de regularidad (*Ciclo regular*, *Variación moderada*, *Irregularidad detectada*, *En observación*)
+- **Detección de anomalías del ciclo (`CicloAnalisis`):** banner interactivo expandible que alerta sobre ciclos cortos (< 21 días), prolongados (> 35 días), variación elevada (> 7 días), ciclos en curso extendidos o ausencia prolongada de helecho
+- **Gráfica de historial de duración:** gráfico de barras de los últimos ciclos registrados destacando en ámbar los intervalos atípicos frente al promedio
+- **Exportación de resumen clínico:** generación y envío de un reporte estructurado mediante la hoja de compartir del sistema (`ACTION_SEND`)
+- Vista mensual interactiva con navegación entre meses, botón rápido *Hoy* y hoja inferior de detalle por día con acceso directo a registrar o editar
 
-### ⏰ Notificaciones Configurables
-- Pantalla de ajustes con TimePicker nativo
-- Configuración personalizable de hora del recordatorio
-- Activación/desactivación dinámica de alarmas
-- Solicitud automática de permisos en Android 13+
-- Sincronización con AlarmManager
-- Persistencia de configuración con SharedPreferences
+### 📚 Contenido Educativo e Interactivo
+- **Carrusel de guía rápida en 4 pasos** (`HorizontalPager`) con indicador animado y navegación paso a paso sobre el uso de EVA
+- **Carrusel de Preguntas Frecuentes (FAQ)** con tarjetas interactivas que abren el detalle completo en una hoja modal
+- Búsqueda en tiempo real por título/contenido, filtros por categoría (*Manual*, *Educación*, *Preguntas frecuentes*) y sistema persistente de favoritas
+- Carga inmediata desde catálogo local de respaldo junto con sincronización remota (Spring Boot o Supabase) y timeouts acotados (2 s) para evitar bloqueos sin conexión
+
+### ⏰ Notificaciones Configurables y Persistentes
+- Pantalla de *Ajustes* con *TimePicker* nativo, activación/desactivación dinámica y sección de gestión de *Cuenta y privacidad*
+- Ícono monocromático oficial (`ic_notificacion_myciclo`) y alarmas locales eficientes (`setInexactRepeating`) sin requerir permiso de alarma exacta
+- **Reprogramación tras reinicio (`BootReceiver`):** restaura automáticamente el recordatorio diario al reiniciar el dispositivo (`ACTION_BOOT_COMPLETED`)
 
 ---
 
@@ -45,67 +47,86 @@ Desarrollada en **Kotlin 2.0+** con **Jetpack Compose**, **Material 3**, **MVVM*
 
 ### Stack Tecnológico
 - **Lenguaje:** Kotlin 2.0+ (Target JVM 17)
-- **UI Framework:** Jetpack Compose + Material 3 Design
-- **Navegación:** Navigation Compose
-- **Arquitectura:** MVVM (Model-View-ViewModel) + Clean Data Layer
-- **Persistencia:** Room Database (almacenamiento local)
-- **Red:** Retrofit 2 + Gson Converter
-- **Notificaciones:** AlarmManager + NotificationChannel
+- **UI Framework:** Jetpack Compose + Material 3 Design (temas Claro/Oscuro, edge-to-edge y soporte adaptativo `NavigationBar` / `NavigationRail`)
+- **Navegación:** Navigation Compose con barra superior centrada y FAB global
+- **Arquitectura:** MVVM (Model-View-ViewModel) + Capa de datos y análisis puro (`CicloAnalisis`)
+- **Persistencia:** Room Database (almacenamiento local con migraciones explícitas) + SharedPreferences
+- **Red:** Retrofit 2 + OkHttp (timeouts acotados) + Gson Converter
+- **Notificaciones:** AlarmManager + NotificationChannel + BroadcastReceiver (`RecordatorioReceiver` y `BootReceiver`)
 - **Asincronía:** Kotlin Coroutines & StateFlow
+- **Pruebas:** JUnit 4, Robolectric 4.14.1, AndroidX Test Core y Compose UI Test
 
 ### Estructura del Proyecto
 Organizado por módulos funcionales para mantenibilidad y colaboración:
 
 ```
 com.myciclo.app/
-├── MainActivity.kt                          # Punto de entrada, permisos runtime
-├── auth/                                    # Autenticación con Supabase
+├── MainActivity.kt                          # Punto de entrada, edge-to-edge, permisos y flujo híbrido Auth/Local
+├── auth/                                    # Autenticación con Supabase y modo local
 │   ├── AuthApi.kt                           # Llamadas a Supabase Auth
-│   ├── AuthRepository.kt                    # Sesión, login, recuperación
-│   ├── AuthScreen.kt                        # Pantalla de inicio de sesión
-│   └── SecureSessionStore.kt                # Sesión cifrada con AES-GCM
+│   ├── AuthRepository.kt                    # Sesión, login, recuperación y reclamo de registros previos
+│   ├── AuthScreen.kt                        # Pantalla de inicio de sesión y acceso local privado
+│   ├── EmailValidator.kt                    # Validación estricta de dominios permitidos (@gmail.com, @outlook.com, @hotmail.com, @duocuc.cl)
+│   └── SecureSessionStore.kt                # Sesión cifrada con AES-GCM y manejo resiliente de Keystore
 ├── navegacion/                              # Navegación y rutas
 │   ├── Screen.kt                            # Rutas de navegación
-│   └── AppNavegacion.kt                     # Barra de navegación inferior
+│   └── AppNavegacion.kt                     # TopAppBar, NavigationBar/NavigationRail, FAB y hoja modal compartida
 ├── data/                                    # Base de datos local
-│   └── AppDatabase.kt                       # Configuración Room
+│   └── AppDatabase.kt                       # Configuración Room y migraciones 2->3->4
 ├── ui/                                      # Tema y componentes compartidos
-│   ├── theme/                              # MyCicloTheme y colores
-│   └── componentes/                        # AvisoEva y otros componentes
+│   ├── theme/                               # Color.kt, Theme.kt (Plus Jakarta Sans + DM Sans, Shapes, Light/Dark)
+│   └── componentes/                         # AvisoEva
 ├── util/                                    # Utilidades
-│   └── FechaUtils.kt                        # Manejo seguro de fechas
+│   └── FechaUtils.kt                        # Parseo y formateo estricto (ResolverStyle.STRICT)
 ├── notificaciones/                          # Sistema de notificaciones
-│   ├── NotificacionHelper.kt               # Gestión de AlarmManager
-│   ├── RecordatorioReceiver.kt             # BroadcastReceiver
-│   ├── AjustesScreen.kt                    # Pantalla de configuración
-│   └── AjustesPreferences.kt                # Persistencia de ajustes
+│   ├── NotificacionHelper.kt                # Gestión de AlarmManager y canal de notificación
+│   ├── RecordatorioReceiver.kt              # BroadcastReceiver de notificación diaria con ícono propio
+│   ├── BootReceiver.kt                      # Reprogramación automática tras reiniciar el dispositivo
+│   ├── AjustesScreen.kt                     # Configuración de hora, alarma y cuenta/privacidad
+│   └── AjustesPreferences.kt                # Persistencia de ajustes y preferencia de modo local
 ├── registro/                                # Módulo de registro diario
-│   ├── Nivel.kt                            # Enum de niveles EVA
-│   ├── RegistroEntity.kt                   # Entidad Room
-│   ├── RegistroDao.kt                      # Consultas Room
-│   ├── RegistroRepository.kt               # Repositorio de datos
-│   ├── RegistroViewModel.kt                # ViewModel
-│   ├── RegistroScreen.kt                   # Pantalla de registro
-│   └── Fotos.kt                            # Manejo de imágenes
-├── calendario/                              # Módulo de calendario
-│   ├── VentanaFertil.kt                    # Cálculo de ventana fértil
-│   ├── FaseCiclo.kt                        # Fases del ciclo
-│   ├── CalendarioViewModel.kt              # ViewModel
-│   └── CalendarioScreen.kt                 # Pantalla de calendario
+│   ├── Nivel.kt                             # Enum de niveles EVA
+│   ├── RegistroEntity.kt                    # Entidad Room (clave compuesta userId + fecha)
+│   ├── RegistroDao.kt                       # Consultas Room por usuario
+│   ├── RegistroRepository.kt                # Repositorio de datos
+│   ├── RegistroViewModel.kt                 # ViewModel con búsqueda y filtros
+│   ├── RegistroBottomSheet.kt               # Hoja modal compartida de creación/edición y visor de foto
+│   ├── RegistroScreen.kt                    # Pantalla Bitácora con filtros y tarjetas de historial
+│   └── Fotos.kt                             # Almacenamiento privado y decodificación muestreada
+├── calendario/                              # Módulo de calendario y analítica
+│   ├── VentanaFertil.kt                     # Cálculo de ventana fértil EVA
+│   ├── FaseCiclo.kt                         # Cálculo de día y fase del ciclo
+│   ├── CicloAnalisis.kt                     # Estadísticas, regularidad, detección de anomalías y resumen clínico
+│   ├── CalendarioViewModel.kt               # ViewModel reactivo del calendario
+│   └── CalendarioScreen.kt                  # Resumen, gráfica de ciclos, calendario mensual y detalle por día
 └── contenido/                               # Módulo de contenido educativo
-    ├── Guia.kt                             # Modelo de datos
-    ├── ContenidoApi.kt                     # Interfaz Retrofit
-    ├── ContenidoRepository.kt              # Repositorio híbrido
-    ├── ContenidoViewModel.kt               # ViewModel
-    ├── ContenidoScreen.kt                  # Pantalla de contenido
-    ├── FavoritasPreferences.kt             # Persistencia de favoritas
-    ├── SupabaseApi.kt                      # API Supabase (opcional)
+    ├── Guia.kt                              # Modelo de datos
+    ├── ContenidoApi.kt                      # Cliente Retrofit con timeouts acotados (2 s)
+    ├── ContenidoRepository.kt               # Repositorio híbrido (API + respaldo local)
+    ├── ContenidoViewModel.kt                # ViewModel con carga local inmediata y filtros
+    ├── ContenidoScreen.kt                   # Carrusel de pasos, carrusel FAQ, búsqueda y favoritas
+    ├── FavoritasPreferences.kt              # Persistencia de favoritas
+    ├── SupabaseApi.kt                       # API Supabase (opcional)
     └── SupabaseConfig.kt                    # Configuración Supabase
 
 app/src/test/java/com/myciclo/app/
-└── calendario/                              # Pruebas unitarias con JUnit
-    ├── VentanaFertilTest.kt                 # Cálculo de la ventana fértil
-    └── FaseCicloTest.kt                     # Día y fase del ciclo
+├── auth/
+│   └── EmailValidatorTest.kt                # Validación de dominios permitidos, bloqueados y formatos inválidos
+├── calendario/
+│   ├── VentanaFertilTest.kt                 # Pruebas unitarias de ventana fértil
+│   ├── FaseCicloTest.kt                     # Pruebas unitarias de día y fase del ciclo
+│   ├── CicloAnalisisTest.kt                 # Pruebas de regularidad, anomalías y resumen clínico
+│   └── CalendarioViewModelTest.kt           # Pruebas de reactividad Room -> CalendarioViewModel
+├── registro/
+│   └── RegistroViewModelTest.kt             # Validaciones de fechas/notas, búsqueda y filtros
+├── contenido/
+│   └── ContenidoViewModelTest.kt            # Respaldo offline, favoritas y búsqueda de guías
+├── notificaciones/
+│   └── NotificacionHelperTest.kt            # Programación, cancelación y BootReceiver
+├── util/
+│   └── FechaUtilsTest.kt                    # Validación estricta de fechas válidas e inválidas
+└── e2e/
+    └── MyCicloE2ETest.kt                    # Pruebas E2E (CUJs) con Robolectric + Compose UI Test
 ```
 
 ---
@@ -114,7 +135,7 @@ app/src/test/java/com/myciclo/app/
 
 ### 📝 1. Registro Diario de Observaciones EVA — Benjamín Navarrete
 - **Formulario Completo:** Registro de fecha, día de inicio del período, nivel de cristalización EVA observado y notas opcionales.
-- **Captura de Fotografías:** Integración nativa con cámara (`TakePicture`) o galería (`GetContent`). Las imágenes se almacenan exclusivamente en el almacenamiento interno privado del dispositivo.
+- **Captura de Fotografías:** Integración nativa con cámara (`TakePicture`) o selector del sistema (`PickVisualMedia`, Android Photo Picker sin permisos amplios). Las imágenes se almacenan exclusivamente en el almacenamiento interno privado del dispositivo.
 - **Historial Interactivo:** Lista de observaciones pasadas con soporte para **edición** y **eliminación** con diálogo de confirmación.
 
 ### 📅 2. Calendario y Ventana Fértil EVA — Sebastián Cerda
@@ -164,10 +185,11 @@ notificaciones para Ignacio y Sebastián.
 - [x] **Ajustes de Notificaciones:** `AjustesScreen` permite cambiar la hora del recordatorio o desactivarlo, y la preferencia se guarda.
 - [x] **Guías Favoritas:** marcado de favoritas persistente mediante `FavoritasPreferences`.
 
-### 🔭 Próximos pasos
-- [ ] Llevar la autenticación y los ajustes al mismo patrón MVVM que el resto: hoy esas pantallas hablan directo con el repositorio y con las preferencias.
-- [ ] Completar el modo oscuro: las barras superior e inferior todavía usan colores fijos en vez de los del tema.
-- [ ] Ampliar las pruebas unitarias a los módulos de registro y contenido (hoy cubren el cálculo del ciclo).
+### 🔭 Estado de mejoras técnicas
+- [x] Completar modo oscuro y paleta semántica Material 3 en barra superior, navegación inferior/lateral y tarjetas.
+- [x] Ampliar las pruebas unitarias a todos los módulos (calendario, análisis clínico, registro, contenido, notificaciones y validación estricta de fechas) y agregar pruebas E2E de flujos críticos de usuario con Robolectric + Compose UI Test.
+- [x] Habilitar optimización R8/ProGuard (`isMinifyEnabled` e `isShrinkResources`) para compilaciones de producción.
+- [ ] Llevar la autenticación y los ajustes al mismo patrón ViewModel que el resto de pantallas.
 - [ ] Sincronizar los registros con el servidor para que el diario viaje entre dispositivos.
 
 ---
@@ -177,13 +199,13 @@ notificaciones para Ignacio y Sebastián.
 - **Almacenamiento 100% Local:** Toda la información del ciclo se guarda exclusivamente en Room Database dentro del dispositivo
 - **Aislamiento de Imágenes:** Fotografías almacenadas en directorio privado (`context.filesDir/images`), no accesible desde galería pública
 - **Sin Respaldos Automáticos:** `android:allowBackup="false"` en AndroidManifest.xml para proteger datos íntimos
-- **Permisos Mínimos:** Solo solicita permisos necesarios (cámara, notificaciones)
+- **Permisos Mínimos (Play Policy):** Uso de Android Photo Picker (`PickVisualMedia`) sin permisos amplios de almacenamiento y recordatorios locales sin permiso innecesario de alarma exacta (`SCHEDULE_EXACT_ALARM`)
 
 ### Seguridad de Código
-- Manejo seguro de excepciones en parseo de fechas y datos
-- Validación de entradas de usuario
-- Fallback local cuando API no está disponible
-- Configuración de keystore excluida del repositorio
+- Parseo estricto de fechas (`ResolverStyle.STRICT`) en `FechaUtils` y validación de rango en `RegistroViewModel` y `RegistroObservationSheet`
+- Cifrado de sesión con AES-GCM y manejo seguro de fallos de `AndroidKeyStore`
+- Fallback local inmediato cuando la API educativa no está disponible
+- Reglas ProGuard/R8 configuradas para release y exclusión de credenciales del repositorio
 
 ---
 
@@ -237,9 +259,12 @@ generar-apk-release.bat
 
 **Ubicación del APK:** `app/build/outputs/apk/release/app-release.apk`
 
-### Pruebas Unitarias
+### Pruebas Unitarias y E2E (Robolectric + Compose UI Test)
+La suite incluye 31 pruebas unitarias y 4 pruebas E2E (CUJs) ejecutables en JVM sin necesidad de emulador:
 ```bash
-./gradlew test
+./gradlew :app:testDebugUnitTest
+# o si usas Gradle del sistema:
+gradle :app:testDebugUnitTest
 ```
 
 ### Verificación de Firma

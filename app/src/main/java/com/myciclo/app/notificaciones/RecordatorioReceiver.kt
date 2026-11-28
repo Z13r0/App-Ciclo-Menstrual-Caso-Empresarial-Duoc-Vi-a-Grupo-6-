@@ -5,34 +5,37 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.myciclo.app.MainActivity
+import com.myciclo.app.R
 
 /**
- * Recibe la alarma programada y muestra la notificación diaria.
- * El texto recuerda observar EVA y deja claro que es solo autoconocimiento.
+ * Recibe la alarma programada y muestra la notificación diaria con el ícono oficial de myCiclo.
  */
 class RecordatorioReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
-        // Al tocar la notificación se abre la app
-        val openApp = Intent(context, MainActivity::class.java)
+        val openApp = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
         val pending = android.app.PendingIntent.getActivity(
             context,
             0,
             openApp,
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or
-                    android.app.PendingIntent.FLAG_IMMUTABLE
+                android.app.PendingIntent.FLAG_IMMUTABLE
         )
 
         val notificacion = NotificationCompat.Builder(context, NotificacionHelper.CANAL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_compass) // puedes cambiarlo por un ícono propio
+            .setSmallIcon(R.drawable.ic_notificacion_myciclo)
+            .setColor(ContextCompat.getColor(context, R.color.ic_launcher_background))
             .setContentTitle("Recordatorio myCiclo")
-            .setContentText("¿Ya observaste el patrón en EVA hoy? Regístralo en la bitácora.")
+            .setContentText("¿Ya observaste el patrón en EVA hoy? Regístralo en tu bitácora.")
             .setStyle(
                 NotificationCompat.BigTextStyle()
                     .bigText(
-                        "¿Ya observaste el patrón en EVA hoy? Regístralo en la bitácora. " +
-                                "EVA es una herramienta de autoconocimiento, no un método anticonceptivo."
+                        "¿Ya observaste el patrón en EVA hoy? Regístralo en tu bitácora. " +
+                            "EVA es una herramienta de autoconocimiento, no un método anticonceptivo."
                     )
             )
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -40,12 +43,11 @@ class RecordatorioReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .build()
 
-        // En Android 13+ se necesita el permiso POST_NOTIFICATIONS
         try {
             NotificationManagerCompat.from(context)
                 .notify(NotificacionHelper.NOTIF_ID, notificacion)
         } catch (_: SecurityException) {
-            // Permiso no concedido; se ignora para no crashear
+            // Permiso no concedido; se ignora para evitar cierres inesperados
         }
     }
 }

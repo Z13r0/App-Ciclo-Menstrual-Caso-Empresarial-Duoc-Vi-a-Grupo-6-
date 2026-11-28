@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import com.myciclo.app.BuildConfig
 import com.myciclo.app.data.AppDatabase
-import java.util.Locale
 
 sealed interface AuthResult {
     data class Success(val userId: String? = null, val message: String = "") : AuthResult
@@ -45,7 +44,7 @@ class AuthRepository(context: Context) {
             AuthClient.api.signUp(
                 BuildConfig.SUPABASE_ANON_KEY,
                 SignupRequest(
-                    email = email.trim().lowercase(Locale.ROOT),
+                    email = EmailValidator.normalizar(email),
                     password = password,
                     options = SignupOptions(AuthConfig.redirectUrl)
                 )
@@ -70,7 +69,7 @@ class AuthRepository(context: Context) {
         return runCatching {
             AuthClient.api.signIn(
                 BuildConfig.SUPABASE_ANON_KEY,
-                email.trim().lowercase(Locale.ROOT),
+                EmailValidator.normalizar(email),
                 password
             )
         }.fold(
@@ -97,11 +96,17 @@ class AuthRepository(context: Context) {
      * Siempre devolvemos el mismo mensaje de éxito para no filtrar si el correo está registrado.
      */
     suspend fun recover(email: String): AuthResult {
+        val errorEmail = EmailValidator.validar(email)
+        if (errorEmail != null) return AuthResult.Error(errorEmail)
+        if (!AuthConfig.enabled) {
+            return AuthResult.Error("La autenticación aún no está configurada. Define SUPABASE_URL y SUPABASE_ANON_KEY.")
+        }
+
         return runCatching {
             AuthClient.api.recover(
                 BuildConfig.SUPABASE_ANON_KEY,
                 mapOf(
-                    "email" to email.trim().lowercase(Locale.ROOT),
+                    "email" to EmailValidator.normalizar(email),
                     "redirect_to" to AuthConfig.redirectUrl
                 )
             )
@@ -175,14 +180,15 @@ class AuthRepository(context: Context) {
     }
 
     private fun validate(email: String, password: String): String? {
-        if (!AuthConfig.enabled) {
-            return "La autenticación aún no está configurada. Define SUPABASE_URL y SUPABASE_ANON_KEY."
-        }
-        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
-            return "Ingresa un correo válido."
+        val errorEmail = EmailValidator.validar(email)
+        if (errorEmail != null) {
+            return errorEmail
         }
         if (password.length < 8) {
             return "La contraseña debe tener al menos 8 caracteres."
+        }
+        if (!AuthConfig.enabled) {
+            return "La autenticación aún no está configurada. Define SUPABASE_URL y SUPABASE_ANON_KEY."
         }
         return null
     }

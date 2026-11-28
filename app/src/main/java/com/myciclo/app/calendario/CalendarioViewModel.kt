@@ -13,23 +13,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
-import kotlin.math.abs
-import kotlin.math.roundToInt
-
-data class EstadisticasCiclo(
-    val promedio: Int,
-    val variacion: Int
-)
 
 data class CalendarioEstado(
     val dias: Map<LocalDate, Nivel> = emptyMap(),
     val detalles: Map<LocalDate, RegistroEntity> = emptyMap(),
+    val diasMenstruacion: Set<LocalDate> = emptySet(),
+    val inicioCicloActual: LocalDate? = null,
     val ventana: Ventana? = null,
     val diaCiclo: Int? = null,
     val fase: Fase? = null,
     val promedioCiclo: Int? = null,
-    val variacionCiclo: Int? = null
+    val variacionCiclo: Int? = null,
+    val historialCiclos: List<Int> = emptyList(),
+    val regularidad: EstadoRegularidad = EstadoRegularidad.SIN_DATOS,
+    val alertas: List<AlertaCiclo> = emptyList()
 )
 
 class CalendarioViewModel @JvmOverloads constructor(
@@ -57,49 +54,50 @@ class CalendarioViewModel @JvmOverloads constructor(
                     DiaObservado(fechaParsed, nivelParsed)
                 }
 
-                val inicioCiclo = lista.firstNotNullOfOrNull {
-                    FechaUtils.parsear(it.inicioPeriodo)
-                } ?: LocalDate.now()
+                val iniciosOrdenados = lista
+                    .map { it.inicioPeriodo }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .mapNotNull { FechaUtils.parsear(it) }
+                    .sorted()
+
+                val inicioCiclo = iniciosOrdenados.lastOrNull()
+                    ?: lista.firstNotNullOfOrNull { FechaUtils.parsear(it.inicioPeriodo) }
+                    ?: LocalDate.now()
+
+                val diasMenstruacion = iniciosOrdenados.flatMap { inicio ->
+                    (0L..4L).map { offset -> inicio.plusDays(offset) }
+                }.toSet()
 
                 val hoy = LocalDate.now()
                 val ventana = calcularVentana(dias, inicioCiclo)
-                val dia = diaDelCiclo(inicioCiclo, hoy)
-                val estadisticas = calcularEstadisticasCiclo(lista)
+                val dia = diaDelCiclo(inicioCiclo, hoy).coerceAtLeast(1)
+                val estadisticas = CicloAnalisis.calcularEstadisticasCiclo(iniciosOrdenados)
+                val regularidad = CicloAnalisis.calcularRegularidad(estadisticas, dia)
+                val alertas = CicloAnalisis.detectarAnomalias(
+                    estadisticas = estadisticas,
+                    diaActual = dia,
+                    diasObservados = dias,
+                    inicioCiclo = inicioCiclo
+                )
 
                 CalendarioEstado(
                     dias = dias.associateBy({ it.fecha }, { it.nivel }),
                     detalles = lista.mapNotNull { reg ->
                         FechaUtils.parsear(reg.fecha)?.let { it to reg }
                     }.toMap(),
+                    diasMenstruacion = diasMenstruacion,
+                    inicioCicloActual = inicioCiclo,
                     ventana = ventana,
                     diaCiclo = dia,
                     fase = faseDelCiclo(dia, ventana, hoy),
                     promedioCiclo = estadisticas?.promedio,
-                    variacionCiclo = estadisticas?.variacion
+                    variacionCiclo = estadisticas?.variacion,
+                    historialCiclos = estadisticas?.duraciones ?: emptyList(),
+                    regularidad = regularidad,
+                    alertas = alertas
                 )
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, CalendarioEstado())
-
-    private fun calcularEstadisticasCiclo(registros: List<RegistroEntity>): EstadisticasCiclo? {
-        val inicios = registros
-            .map { it.inicioPeriodo }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .mapNotNull { FechaUtils.parsear(it) }
-            .sorted()
-
-        if (inicios.size < 2) return null
-
-        val duraciones = inicios.zipWithNext { anterior, siguiente ->
-            ChronoUnit.DAYS.between(anterior, siguiente).toInt()
-        }.filter { it in 21..45 }
-
-        if (duraciones.isEmpty()) return null
-
-        val promedio = duraciones.average().roundToInt()
-        val variacion = duraciones.maxOf { abs(it - promedio) }
-
-        return EstadisticasCiclo(promedio, variacion)
-    }
 }

@@ -3,9 +3,6 @@ package com.myciclo.app.registro
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.myciclo.app.clima.Clima
-import com.myciclo.app.clima.ClimaRepository
-import com.myciclo.app.clima.SIN_CLIMA
 import com.myciclo.app.data.AppDatabase
 import com.myciclo.app.util.FechaUtils
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,8 +15,7 @@ import kotlinx.coroutines.launch
 
 class RegistroViewModel @JvmOverloads constructor(
     app: Application,
-    private val userId: String = "",
-    private val clima: ClimaRepository = ClimaRepository()
+    private val userId: String = ""
 ) : AndroidViewModel(app) {
 
     private val repository = RegistroRepository(
@@ -94,11 +90,6 @@ class RegistroViewModel @JvmOverloads constructor(
         }
 
         viewModelScope.launch {
-            // el clima solo tiene sentido si el registro es de hoy: poner la
-            // temperatura actual en una fecha pasada seria un dato falso
-            val delDia: Clima =
-                if (fechaParsed == java.time.LocalDate.now()) clima.obtenerActual() else SIN_CLIMA
-
             repository.guardar(
                 RegistroEntity(
                     userId = userId,
@@ -106,9 +97,7 @@ class RegistroViewModel @JvmOverloads constructor(
                     inicioPeriodo = inicioIso,
                     nivel = nivel.name,
                     notas = notas,
-                    foto = foto,
-                    temperatura = delDia.temperatura,
-                    humedad = delDia.humedad
+                    foto = foto
                 )
             )
             _mensaje.value = "Registro guardado"
