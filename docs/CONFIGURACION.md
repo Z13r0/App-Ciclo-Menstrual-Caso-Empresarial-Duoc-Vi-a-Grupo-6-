@@ -3,12 +3,12 @@
 ## Requisitos de Java
 - **Versión requerida:** Java 17 o superior
 - **Versión recomendada:** Java 21
-- **Ruta de Java 21 en el sistema:** `C:\Program Files\Java\jdk-21.0.11`
+- **Ruta de Java 21 en el sistema:** `C:\Program Files\Java\jdk-21`
 - **Problema conocido:** Java 25.0.4 NO es compatible con Kotlin 2.0.21 - causa error `IllegalArgumentException: 25.0.4`
 
 ## Configuración del Proyecto Android
 - **Archivo de configuración de Gradle:** `gradle.properties`
-- **Línea agregada para forzar Java 21:** `org.gradle.java.home=C:\\Program Files\\Java\\jdk-21.0.11`
+- **Línea agregada para forzar Java 21:** `org.gradle.java.home=C:\\Program Files\\Java\\jdk-21`
 - **Permisos de cámara corregidos:** Se agregó `<uses-feature android:name="android.hardware.camera" android:required="false" />` en AndroidManifest.xml para cumplir con lint de Chrome OS
 
 ## Scripts de Compilación
