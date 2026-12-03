@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.myciclo.app.registro.RegistroDao
 import com.myciclo.app.registro.RegistroEntity
 
-@Database(entities = [RegistroEntity::class], version = 4, exportSchema = false)
+@Database(entities = [RegistroEntity::class], version = 5, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun registroDao(): RegistroDao
 
@@ -46,6 +46,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // columnas del clima que trae la api externa. van con default vacio para
+        // que los registros viejos sigan sirviendo tal como estan.
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE registros ADD COLUMN temperatura TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE registros ADD COLUMN humedad TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile
         private var instancia: AppDatabase? = null
 
@@ -56,7 +65,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { instancia = it }
             }
