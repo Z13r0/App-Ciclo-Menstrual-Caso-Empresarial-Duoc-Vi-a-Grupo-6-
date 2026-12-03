@@ -10,20 +10,22 @@ import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Almacena access_token, refresh_token y userId de forma cifrada.
- * Usa AES-GCM con una clave no exportable del Android Keystore.
- * Nunca guarda credenciales en texto plano.
+ * Usa AES-GCM con una clave no exportable del Android Keystore en dispositivos reales
+ * y maneja fallos de Keystore sin cerrar la app en entornos sin proveedor criptográfico de hardware.
  */
 class SecureSessionStore(context: Context) {
     private val prefs = context.getSharedPreferences("secure_auth_session", Context.MODE_PRIVATE)
     private val keyAlias = "myciclo_auth_aes"
 
     fun save(accessToken: String, refreshToken: String, userId: String? = null) {
+        val encAccess = encrypt(accessToken) ?: return
+        val encRefresh = encrypt(refreshToken) ?: return
         prefs.edit()
-            .putString(KEY_ACCESS, encrypt(accessToken))
-            .putString(KEY_REFRESH, encrypt(refreshToken))
+            .putString(KEY_ACCESS, encAccess)
+            .putString(KEY_REFRESH, encRefresh)
             .apply {
                 if (!userId.isNullOrBlank()) {
-                    putString(KEY_USER, encrypt(userId))
+                    encrypt(userId)?.let { putString(KEY_USER, it) }
                 }
             }
             .apply()
@@ -42,39 +44,41 @@ class SecureSessionStore(context: Context) {
 
     fun clear() = prefs.edit().clear().apply()
 
-    private fun key(): SecretKey {
+    private fun key(): SecretKey? = runCatching {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(keyAlias, null) as? SecretKey)?.let { return it }
+        (store.getKey(keyAlias, null) as? SecretKey)?.let { return@runCatching it }
 
-        return KeyGenerator.getInstance("AES", "AndroidKeyStore").apply {
+        KeyGenerator.getInstance("AES", "AndroidKeyStore").apply {
             init(
                 android.security.keystore.KeyGenParameterSpec.Builder(
                     keyAlias,
                     android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or
-                            android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+                        android.security.keystore.KeyProperties.PURPOSE_DECRYPT
                 )
                     .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
                     .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
                     .build()
             )
         }.generateKey()
-    }
+    }.getOrNull()
 
-    private fun encrypt(value: String): String {
+    private fun encrypt(value: String): String? = runCatching {
+        val secretKey = key() ?: return@runCatching null
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key())
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey)
         val iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
         val data = Base64.encodeToString(cipher.doFinal(value.toByteArray()), Base64.NO_WRAP)
-        return "$iv:$data"
-    }
+        "$iv:$data"
+    }.getOrNull()
 
     private fun decrypt(value: String): String? = runCatching {
+        val secretKey = key() ?: return@runCatching null
         val parts = value.split(":", limit = 2)
         if (parts.size != 2) return null
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(
             Cipher.DECRYPT_MODE,
-            key(),
+            secretKey,
             GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP))
         )
         String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)))

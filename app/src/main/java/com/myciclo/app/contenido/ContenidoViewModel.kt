@@ -50,7 +50,7 @@ class ContenidoViewModel @JvmOverloads constructor(
     val soloFavoritas: StateFlow<Boolean> = _soloFavoritas.asStateFlow()
 
     private val _guiasBase = MutableStateFlow<List<Guia>>(emptyList())
-    private val _cargando = MutableStateFlow(true)
+    private val _cargando = MutableStateFlow(false)
     private val _sinConexion = MutableStateFlow(false)
 
     private val filtroFlow = combine(
@@ -69,7 +69,7 @@ class ContenidoViewModel @JvmOverloads constructor(
         _sinConexion,
         filtroFlow
     ) { cargando, guias, sinConexion, filtro ->
-        if (cargando) {
+        if (cargando && guias.isEmpty()) {
             ContenidoEstado.Cargando
         } else {
             val filtradas = guias.filter { g ->
@@ -115,14 +115,20 @@ class ContenidoViewModel @JvmOverloads constructor(
     }
 
     fun cargar() {
-        _cargando.value = true
         viewModelScope.launch {
+            if (_guiasBase.value.isEmpty()) {
+                _guiasBase.value = local.obtenerGuias()
+            }
             try {
-                _guiasBase.value = api.obtenerGuias()
+                val remotas = api.obtenerGuias()
+                if (remotas.isNotEmpty()) {
+                    _guiasBase.value = remotas
+                }
                 _sinConexion.value = false
             } catch (_: Exception) {
-                // si falla la api mostramos las guias locales
-                _guiasBase.value = local.obtenerGuias()
+                if (_guiasBase.value.isEmpty()) {
+                    _guiasBase.value = local.obtenerGuias()
+                }
                 _sinConexion.value = true
             } finally {
                 _cargando.value = false

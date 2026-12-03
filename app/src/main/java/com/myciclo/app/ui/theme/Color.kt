@@ -46,8 +46,15 @@ val MoradoClaro = RosaPrimarioContainer
 val Verde = VerdeFertil
 val Gris = TextoSecundario
 
-// Niveles EVA para el Calendario
-val EvaNuloColor = Color(0xFFBDBDBD)     // Nulo / Sin cristalización
+// Niveles EVA para el Calendario y Bitácora
+val EvaNuloColor = Color(0xFF9E9E9E)     // Nulo / Sin cristalización
 val EvaBajoColor = Color(0xFFFFB74D)     // Bajo / Cristalización inicial
 val EvaMedioColor = Color(0xFFF06292)    // Medio / Cristalización moderada
-val EvaAltoColor = Color(0xFFAB47BC)     // Alto / Patrón de helecho completo
+val EvaAltoColor = Color(0xFF9C27B0)     // Alto / Patrón de helecho completo
+
+// Indicadores de estado del ciclo y alertas
+val AlertaAmbar = Color(0xFFD97706)
+val AlertaAmbarContainer = Color(0xFFFEF3C7)
+val OnAlertaAmbarContainer = Color(0xFF451A03)
+val MenstruacionColor = Color(0xFFE05353)
+val MenstruacionContainer = Color(0xFFFFE4E6)

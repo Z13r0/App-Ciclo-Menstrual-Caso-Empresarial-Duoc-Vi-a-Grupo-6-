@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 
 /**
- * Gestiona el almacenamiento persistente de la configuración de notificaciones con SharedPreferences.
+ * Gestiona el almacenamiento persistente de la configuración de notificaciones y acceso local con SharedPreferences.
  */
 class AjustesPreferences(context: Context) {
 
@@ -22,9 +22,14 @@ class AjustesPreferences(context: Context) {
         get() = prefs.getInt(KEY_MINUTO, 0)
         set(value) = prefs.edit().putInt(KEY_MINUTO, value).apply()
 
+    var modoLocalAceptado: Boolean
+        get() = prefs.getBoolean(KEY_MODO_LOCAL, false)
+        set(value) = prefs.edit().putBoolean(KEY_MODO_LOCAL, value).apply()
+
     companion object {
         private const val KEY_ACTIVADAS = "notif_activadas"
         private const val KEY_HORA = "notif_hora"
         private const val KEY_MINUTO = "notif_minuto"
+        private const val KEY_MODO_LOCAL = "modo_local_aceptado"
     }
 }
