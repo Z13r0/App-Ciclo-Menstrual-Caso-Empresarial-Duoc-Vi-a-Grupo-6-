@@ -156,7 +156,9 @@ app/src/test/java/com/myciclo/app/
 
 La distribución de tareas y su avance están en el tablero del grupo:
 
-**Tablero del equipo (Notion):** https://app.notion.com/p/a8743e87c537413c9450b2b77d31cd80
+**Tablero del equipo (Trello):** https://trello.com/b/2iiFx8F6/myciclo-dsy1105-grupo-6
+
+**Espejo en Notion:** https://app.notion.com/p/a8743e87c537413c9450b2b77d31cd80
 
 Copia versionada del tablero: [`docs/PLANIFICACION.md`](docs/PLANIFICACION.md)
 
